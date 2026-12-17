@@ -167,21 +167,6 @@ public struct PermissionsCardView: View {
                             permissionsManager.installSMCHelper()
                         }
                     )
-
-                    // 4. Bluetooth (Sleep Guard) - Tiết kiệm pin
-                    permissionRow(
-                        title: tr("4. Quyền Bluetooth (Sleep Guard)", "4. Bluetooth (Sleep Guard)"),
-                        tag: tr("TIẾT KIỆM PIN", "BATTERY SAVER"),
-                        tagColor: .secondary,
-                        icon: "wave.3.forward.circle.fill",
-                        iconColor: .secondary,
-                        isGranted: permissionsManager.hasBluetooth,
-                        reason: tr("Tự động ngắt kết nối Bluetooth khi gập màn hình máy Mac để chống tụt pin qua đêm (0% hao hụt pin).", "Automatically turns off Bluetooth when lid is closed to eliminate overnight battery drain (0% loss)."),
-                        actionTitle: tr("Mở Cài đặt", "Open Settings"),
-                        action: {
-                            permissionsManager.openBluetoothSettings()
-                        }
-                    )
                 }
                 .padding(.horizontal, 9)
                 .padding(.bottom, 9)

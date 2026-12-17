@@ -20,6 +20,8 @@ let package = Package(
             exclude: ["VirtualDisplayBridge"],
             linkerSettings: [
                 .linkedFramework("IOKit"),
+                .linkedFramework("CoreAudio"),
+                .linkedFramework("AudioToolbox"),
             ]
         ),
         .testTarget(name: "ScreenshotAnnotationTests", dependencies: ["HyperMac"], path: "Tests/ScreenshotAnnotationTests")

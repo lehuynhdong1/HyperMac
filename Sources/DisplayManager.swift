@@ -558,8 +558,8 @@ public class DisplayManager: ObservableObject {
     /// Thấp hơn mức này màn gần như đen hẳn, người dùng dễ tưởng màn hỏng.
     private static let minimumGammaBrightness = 0.15
 
-    /// Bảng gamma gốc của từng màn (theo profile ColorSync), chụp lần đầu khi chỉnh sáng.
-    private var originalGamma: [CGDirectDisplayID: (red: [CGGammaValue], green: [CGGammaValue], blue: [CGGammaValue])] = [:]
+    /// Mốc gamma gốc lấy từ profile ColorSync của từng màn (không bao giờ là bảng đang bị làm tối).
+    private var originalGamma: [CGDirectDisplayID: DisplayGammaTable] = [:]
 
     /// Chỉ khôi phục bảng gamma ColorSync khi HyperMac thực sự từng điều chỉnh độ sáng màn ngoài.
     public func restoreHardwareGammaIfNeeded() {
@@ -568,37 +568,31 @@ public class DisplayManager: ObservableObject {
         CGDisplayRestoreColorSyncSettings()
     }
 
-    /// Nhân bảng gamma gốc với hệ số sáng để giữ nguyên hiệu chỉnh màu ColorSync (thay vì ghi đè bằng đường thẳng).
-    private func setHardwareGamma(displayID: CGDirectDisplayID, brightness: Double) {
-        let original = originalGamma[displayID] ?? captureGamma(displayID)
-        originalGamma[displayID] = original
-
-        let factor = CGGammaValue(max(Self.minimumGammaBrightness, min(1.0, brightness)))
-        var red = original.red.map { $0 * factor }
-        var green = original.green.map { $0 * factor }
-        var blue = original.blue.map { $0 * factor }
-        _ = CGSetDisplayTransferByTable(displayID, UInt32(red.count), &red, &green, &blue)
+    /// Nhân mốc ColorSync với hệ số sáng để giữ hiệu chỉnh màu (bảng hoặc công thức VCGT).
+    /// Ở 100% luôn đọc lại profile để mốc cũ không giới hạn độ sáng tối đa.
+    @discardableResult
+    private func setHardwareGamma(displayID: CGDirectDisplayID, brightness: Double) -> CGError {
+        let baseline = brightness >= 1
+            ? DisplayGammaTable.colorSync(for: displayID)
+            : originalGamma[displayID] ?? DisplayGammaTable.colorSync(for: displayID)
+        guard let baseline else {
+            appLog("⚠️ Gamma: không đọc được profile ColorSync của màn \(displayID)")
+            return .failure
+        }
+        let factor = max(Self.minimumGammaBrightness, min(1.0, brightness))
+        let result = baseline.scaled(to: factor).apply(to: displayID)
+        if result == .success {
+            originalGamma[displayID] = baseline
+        } else {
+            appLog("⚠️ Gamma: macOS từ chối chỉnh gamma màn \(displayID) (mã \(result.rawValue))")
+        }
+        return result
     }
 
     /// Trả bảng gamma của một màn về bản gốc ColorSync nếu HyperMac từng làm tối nó.
     private func resetGammaIfDimmed(_ displayID: CGDirectDisplayID) {
         guard let original = originalGamma.removeValue(forKey: displayID) else { return }
-        var red = original.red, green = original.green, blue = original.blue
-        _ = CGSetDisplayTransferByTable(displayID, UInt32(red.count), &red, &green, &blue)
-    }
-
-    private func captureGamma(_ displayID: CGDirectDisplayID) -> (red: [CGGammaValue], green: [CGGammaValue], blue: [CGGammaValue]) {
-        let capacity = max(Int(CGDisplayGammaTableCapacity(displayID)), 2)
-        var red = [CGGammaValue](repeating: 0, count: capacity)
-        var green = red, blue = red
-        var count: UInt32 = 0
-        if CGGetDisplayTransferByTable(displayID, UInt32(capacity), &red, &green, &blue, &count) == .success, count >= 2 {
-            let n = Int(count)
-            return (Array(red.prefix(n)), Array(green.prefix(n)), Array(blue.prefix(n)))
-        }
-        // Fallback tuyến tính nếu không đọc được bảng gamma hiện tại.
-        let ramp = (0..<256).map { CGGammaValue($0) / 255 }
-        return (ramp, ramp, ramp)
+        _ = original.apply(to: displayID)
     }
 
     // MARK: - Unified Brightness Setter

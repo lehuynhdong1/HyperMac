@@ -102,6 +102,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        // Dừng mọi process tap để âm thanh các app trở về bình thường.
+        AppAudioMixerManager.shared.teardownAllTapsSync()
         MenuBarHiderManager.shared.removeStatusItem()
         VirtualDisplayManager.shared.destroyVirtualDisplay()
         FanManager.shared.restoreSystemSync()
@@ -232,6 +234,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         PermissionsManager.shared.setPopoverVisible(true)
         ThermalManager.shared.setPopoverVisible(true)
         FanManager.shared.setPopoverVisible(true)
+        AppAudioMixerManager.shared.setPopoverVisible(true)
         DisplayManager.shared.checkAccessibility()
     }
 
@@ -241,6 +244,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         PermissionsManager.shared.setPopoverVisible(false)
         ThermalManager.shared.setPopoverVisible(false)
         FanManager.shared.setPopoverVisible(false)
+        AppAudioMixerManager.shared.setPopoverVisible(false)
     }
 }
 
